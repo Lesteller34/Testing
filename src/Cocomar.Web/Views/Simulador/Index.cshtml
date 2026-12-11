@@ -1,0 +1,177 @@
+@{
+    ViewData["Title"] = "Simulador de WhatsApp";
+}
+<style>
+    .sim-wrap { max-width: 1100px; }
+    .telefono { max-width: 420px; margin: 0 auto; border-radius: 34px; background: #111; padding: 12px; box-shadow: 0 20px 50px -15px rgba(0,0,0,.45); }
+    .pantalla { border-radius: 26px; overflow: hidden; background: #efeae2; display: flex; flex-direction: column; height: 680px; }
+    .wa-top { background: #075e54; color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+    .wa-top .avatar { width: 38px; height: 38px; border-radius: 50%; background: #25d366; display: grid; place-items: center; font-weight: 700; }
+    .wa-top small { opacity: .8; display: block; font-size: .75rem; }
+    .chat { flex: 1; overflow-y: auto; padding: 14px 10px; background-color: #efeae2;
+            background-image: radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px); background-size: 14px 14px; }
+    .burbuja { max-width: 82%; padding: 7px 10px 18px; border-radius: 9px; margin-bottom: 8px; font-size: .92rem; line-height: 1.35;
+               position: relative; white-space: pre-wrap; word-wrap: break-word; box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+    .burbuja .hora { position: absolute; right: 8px; bottom: 3px; font-size: .66rem; color: #667781; }
+    .entrante { background: #fff; border-top-left-radius: 2px; }
+    .saliente { background: #d9fdd3; margin-left: auto; border-top-right-radius: 2px; }
+    .aviso { text-align: center; font-size: .75rem; color: #54656f; background: #fff8c5; border-radius: 7px; padding: 5px 10px; margin: 0 auto 10px; width: fit-content; max-width: 90%; }
+    .escribiendo { font-style: italic; color: #667781; font-size: .85rem; padding: 2px 8px; }
+    .wa-input { background: #f0f2f5; padding: 8px; display: flex; gap: 8px; align-items: center; }
+    .wa-input input { border-radius: 20px; border: 0; padding: 9px 14px; flex: 1; outline: none; }
+    .wa-input button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: #00a884; color: #fff; }
+    .sugerencias button { margin: 0 6px 6px 0; }
+</style>
+
+<div class="sim-wrap mx-auto">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
+        <div>
+            <h1 class="h3 mb-1"><i class="bi bi-phone text-success"></i> Simulador de WhatsApp</h1>
+            <div class="text-muted">Converse con el bot de reservas como si fuera un cliente. Usa el mismo bot que responde en WhatsApp.</div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="telefono">
+                <div class="pantalla">
+                    <div class="wa-top">
+                        <div class="avatar">C</div>
+                        <div>
+                            <div class="fw-semibold">Hotel Cocomar</div>
+                            <small id="estado">en línea</small>
+                        </div>
+                    </div>
+                    <div class="chat" id="chat">
+                        <div class="aviso">🔒 Simulación: los mensajes no pasan por WhatsApp.</div>
+                    </div>
+                    <form class="wa-input" id="form" autocomplete="off">
+                        <input id="texto" placeholder="Escriba un mensaje" maxlength="1000" />
+                        <button type="submit" title="Enviar"><i class="bi bi-send-fill"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card p-3 mb-3">
+                <h2 class="h6 text-muted text-uppercase">Cliente simulado</h2>
+                <label class="form-label small mb-1">Nombre de perfil de WhatsApp</label>
+                <input id="nombre" class="form-control mb-2" value="Ana Mora" />
+                <label class="form-label small mb-1">Teléfono (con código de país)</label>
+                <input id="telefono" class="form-control mb-2" value="50688887777" />
+                <button class="btn btn-outline-secondary btn-sm" id="reiniciar"><i class="bi bi-arrow-counterclockwise"></i> Nueva conversación</button>
+                <div class="form-text">Cada teléfono tiene su propia conversación. Cambie el número para simular otro cliente.</div>
+            </div>
+
+            <div class="card p-3 mb-3">
+                <h2 class="h6 text-muted text-uppercase">Mensajes de ejemplo</h2>
+                <div class="sugerencias">
+                    <button class="btn btn-light border btn-sm">Hola</button>
+                    <button class="btn btn-light border btn-sm">1</button>
+                    <button class="btn btn-light border btn-sm">20/12 al 23/12, 2 adultos</button>
+                    <button class="btn btn-light border btn-sm">del 5 al 8 de enero, 2 adultos y 1 niño</button>
+                    <button class="btn btn-light border btn-sm">mañana, 3 noches, somos dos</button>
+                    <button class="btn btn-light border btn-sm">2</button>
+                    <button class="btn btn-light border btn-sm">Sí</button>
+                    <button class="btn btn-light border btn-sm">asesor</button>
+                    <button class="btn btn-light border btn-sm">menu</button>
+                    <button class="btn btn-light border btn-sm">cancelar</button>
+                </div>
+            </div>
+
+            <div class="card p-3 small text-muted">
+                Las reservas que confirme aquí se crean igual que desde WhatsApp: en modo demo quedan en
+                <a href="/Reservas">Reservas</a> como datos de prueba; con Cloudbeds conectado, se crean en el hotel.
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+(() => {
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("texto");
+    const estado = document.getElementById("estado");
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    let ocupado = false;
+
+    const hora = () => new Date().toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" });
+
+    // Formato de WhatsApp: *negrita*, _cursiva_, ~tachado~ (se escapa el HTML primero)
+    function formato(t) {
+        const esc = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return esc
+            .replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>")
+            .replace(/(^|\s)_([^_\n]+)_/g, "$1<em>$2</em>")
+            .replace(/~([^~\n]+)~/g, "<s>$1</s>");
+    }
+
+    function burbuja(texto, clase) {
+        const div = document.createElement("div");
+        div.className = "burbuja " + clase;
+        div.innerHTML = formato(texto) + `<span class="hora">${hora()}${clase === "saliente" ? " ✓✓" : ""}</span>`;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+    async function enviar(texto) {
+        texto = texto.trim();
+        if (!texto || ocupado) return;
+        ocupado = true;
+        burbuja(texto, "saliente");
+        input.value = "";
+        estado.textContent = "escribiendo…";
+        const tip = document.createElement("div");
+        tip.className = "escribiendo"; tip.textContent = "Hotel Cocomar está escribiendo…";
+        chat.appendChild(tip); chat.scrollTop = chat.scrollHeight;
+
+        try {
+            const r = await fetch("/Simulador/Enviar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "RequestVerificationToken": token },
+                body: JSON.stringify({
+                    telefono: document.getElementById("telefono").value,
+                    nombre: document.getElementById("nombre").value,
+                    texto
+                })
+            });
+            const data = await r.json().catch(() => ({}));
+            tip.remove();
+            if (!r.ok) { burbuja("⚠️ " + (data.error || "Error al responder."), "entrante"); return; }
+            if (!data.respuestas || data.respuestas.length === 0) {
+                const aviso = document.createElement("div");
+                aviso.className = "aviso";
+                aviso.textContent = "El bot no respondió (la conversación está con una persona). Escriba «menu» para volver al bot.";
+                chat.appendChild(aviso); chat.scrollTop = chat.scrollHeight;
+            }
+            for (const resp of data.respuestas || []) {
+                await esperar(450);
+                burbuja(resp, "entrante");
+            }
+        } catch {
+            tip.remove();
+            burbuja("⚠️ No hay conexión con el servidor.", "entrante");
+        } finally {
+            estado.textContent = "en línea";
+            ocupado = false;
+            input.focus();
+        }
+    }
+
+    form.addEventListener("submit", e => { e.preventDefault(); enviar(input.value); });
+    document.querySelectorAll(".sugerencias button").forEach(b => b.addEventListener("click", () => enviar(b.textContent)));
+    document.getElementById("reiniciar").addEventListener("click", () => {
+        chat.innerHTML = '<div class="aviso">🔒 Simulación: los mensajes no pasan por WhatsApp.</div>';
+        enviar("menu");
+    });
+    input.focus();
+})();
+</script>
+}
