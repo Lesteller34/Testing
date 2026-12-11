@@ -23,8 +23,9 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
     private readonly ConcurrentDictionary<string, byte> _procesados = new();
 
     /// <summary>Mensajes recibidos pendientes de atender por el bot (los consume WhatsAppEnvioWorker).</summary>
-    public Channel<(string Telefono, string? Nombre, string Tipo, string Texto)> Entrada { get; } =
-        Channel.CreateUnbounded<(string, string?, string, string)>();
+    /// <summary>NumeroId: el número del negocio que recibió el mensaje; la respuesta sale desde ese mismo número.</summary>
+    public Channel<(string Telefono, string? Nombre, string Tipo, string Texto, string? NumeroId)> Entrada { get; } =
+        Channel.CreateUnbounded<(string, string?, string, string, string?)>();
 
     /// <summary>Firmas de webhook rechazadas desde que arrancó la app (si sube, el AppSecret está mal).</summary>
     public int FirmasInvalidas;
@@ -74,6 +75,11 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
 
                 if (!valor.TryGetProperty("messages", out var mensajes)) continue; // p. ej. actualizaciones de estado
 
+                // Número del negocio que recibió el mensaje (número de prueba de Meta o número real)
+                string? numeroId = valor.TryGetProperty("metadata", out var meta) && meta.TryGetProperty("phone_number_id", out var pid)
+                    ? pid.GetString()
+                    : null;
+
                 foreach (var m in mensajes.EnumerateArray())
                 {
                     var id = m.TryGetProperty("id", out var i) ? i.GetString() ?? "" : "";
@@ -90,7 +96,7 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
 
                     if (_o.RespuestaAutomatica && de.Length > 0)
                     {
-                        Entrada.Writer.TryWrite((de, nombre, tipo, texto));
+                        Entrada.Writer.TryWrite((de, nombre, tipo, texto, numeroId));
                     }
                 }
             }
@@ -113,7 +119,7 @@ public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IServiceScopeFactory
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await foreach (var (telefono, nombre, tipo, texto) in servicio.Entrada.Reader.ReadAllAsync(ct))
+        await foreach (var (telefono, nombre, tipo, texto, numeroId) in servicio.Entrada.Reader.ReadAllAsync(ct))
         {
             try
             {
@@ -131,7 +137,7 @@ public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IServiceScopeFactory
 
                 foreach (var r in respuestas)
                 {
-                    await enviador.EnviarTextoAsync(telefono, r, ct);
+                    await enviador.EnviarTextoAsync(telefono, r, ct, numeroId);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -146,9 +152,11 @@ public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IServiceScopeFactory
 public class WhatsAppEnviador(WhatsAppServicio servicio, IHttpClientFactory fabrica, IOptions<WhatsAppOptions> opciones,
     ILogger<WhatsAppEnviador> log)
 {
-    public async Task<bool> EnviarTextoAsync(string telefono, string texto, CancellationToken ct = default)
+    /// <param name="numeroId">Phone Number ID desde el que se envía; si es null se usa WhatsApp:PhoneNumberId.</param>
+    public async Task<bool> EnviarTextoAsync(string telefono, string texto, CancellationToken ct = default, string? numeroId = null)
     {
         var o = opciones.Value;
+        var desde = string.IsNullOrWhiteSpace(numeroId) ? o.PhoneNumberId : numeroId;
         if (!servicio.PuedeEnviar)
         {
             log.LogWarning("No se respondió a {Telefono}: falta WhatsApp:AccessToken o WhatsApp:PhoneNumberId.", telefono);
@@ -159,7 +167,7 @@ public class WhatsAppEnviador(WhatsAppServicio servicio, IHttpClientFactory fabr
         try
         {
             var http = fabrica.CreateClient("whatsapp");
-            using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{o.GraphVersion}/{o.PhoneNumberId}/messages")
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{o.GraphVersion}/{desde}/messages")
             {
                 Content = JsonContent.Create(new
                 {
@@ -180,7 +188,7 @@ public class WhatsAppEnviador(WhatsAppServicio servicio, IHttpClientFactory fabr
             }
 
             var error = await resp.Content.ReadAsStringAsync(ct);
-            log.LogWarning("Meta rechazó el envío a {Telefono} ({Codigo}): {Error}", telefono, (int)resp.StatusCode, error);
+            log.LogWarning("Meta rechazó el envío a {Telefono} desde {Numero} ({Codigo}): {Error}", telefono, desde, (int)resp.StatusCode, error);
             servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", $"HTTP {(int)resp.StatusCode}: {error[..Math.Min(error.Length, 300)]}"));
             return false;
         }
