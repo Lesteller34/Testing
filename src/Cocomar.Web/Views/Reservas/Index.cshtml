@@ -1,0 +1,90 @@
+@model ReservasViewModel
+@{
+    ViewData["Title"] = "Reservas";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Reservas</h1>
+    <a class="btn btn-cocomar" asp-action="Nueva"><i class="bi bi-plus-lg"></i> Nueva reserva</a>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label">Huésped</label>
+            <input name="Nombre" value="@Model.Nombre" class="form-control" placeholder="Nombre o apellido" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Estado</label>
+            <select name="Estado" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var e in EstadosReserva.Nombres)
+                {
+                    <option value="@e.Key" selected="@(Model.Estado == e.Key)">@e.Value</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label">Llegada desde</label>
+            <input name="LlegadaDesde" type="date" value="@Model.LlegadaDesde?.ToString("yyyy-MM-dd")" class="form-control" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label">Llegada hasta</label>
+            <input name="LlegadaHasta" type="date" value="@Model.LlegadaHasta?.ToString("yyyy-MM-dd")" class="form-control" />
+        </div>
+        <div class="col-md-2 d-grid">
+            <button class="btn btn-cocomar"><i class="bi bi-funnel"></i> Filtrar</button>
+        </div>
+    </form>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @Model.Error</div>
+}
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Reserva</th><th>Huésped</th><th>Llegada</th><th>Salida</th><th>Personas</th><th>Origen</th><th class="text-end">Saldo</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Reservas.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron reservas.</td></tr>
+                }
+                @foreach (var r in Model.Reservas)
+                {
+                    <tr>
+                        <td><a asp-action="Detalle" asp-route-id="@r.Id">@r.Id</a></td>
+                        <td>@r.Huesped</td>
+                        <td>@r.Llegada</td>
+                        <td>@r.Salida</td>
+                        <td>@r.Adultos@(r.Ninos is not null and not "0" ? $" + {r.Ninos}" : "")</td>
+                        <td class="small">@r.Origen</td>
+                        <td class="text-end">@(r.Saldo?.ToString("N2") ?? "—")</td>
+                        <td><partial name="_Estado" model="r.Estado" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@{
+    var paginas = (int)Math.Ceiling(Model.Total / 50.0);
+}
+@if (paginas > 1)
+{
+    <nav class="mt-3">
+        <ul class="pagination">
+            @for (var p = 1; p <= paginas; p++)
+            {
+                <li class="page-item @(p == Model.Pagina ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-Pagina="@p" asp-route-Estado="@Model.Estado" asp-route-Nombre="@Model.Nombre"
+                       asp-route-LlegadaDesde="@Model.LlegadaDesde?.ToString("yyyy-MM-dd")" asp-route-LlegadaHasta="@Model.LlegadaHasta?.ToString("yyyy-MM-dd")">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

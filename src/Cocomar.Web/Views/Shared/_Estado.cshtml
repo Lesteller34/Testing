@@ -1,0 +1,14 @@
+@model string?
+@{
+    var clase = Model switch
+    {
+        "confirmed" => "bg-success",
+        "not_confirmed" => "bg-warning text-dark",
+        "checked_in" => "bg-primary",
+        "checked_out" => "bg-secondary",
+        "canceled" => "bg-danger",
+        "no_show" => "bg-dark",
+        _ => "bg-light text-dark",
+    };
+}
+<span class="badge badge-estado @clase">@EstadosReserva.Nombre(Model)</span>

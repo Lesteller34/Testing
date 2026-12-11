@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Cocomar.Web</RootNamespace>
+    <UserSecretsId>cocomar-web-4f2b9c1e-8a7d-4e3f-b5c6-1d2e3f4a5b6c</UserSecretsId>
+    <!-- Fuera de proceso: permite compartir el pool de IIS con otras apps ASP.NET Core (evita el error 500.35). -->
+    <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
+  </PropertyGroup>
+
+</Project>

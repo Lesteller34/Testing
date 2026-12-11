@@ -1,0 +1,67 @@
+@inject ICloudbedsClient Cloudbeds
+@{
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Activo(string c) => controlador == c ? "active" : "";
+    var autenticado = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · Cocomar Reservas</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    @if (Cloudbeds.EsDemo)
+    {
+        <div class="banner-demo py-2 text-center small">
+            <i class="bi bi-cone-striped"></i>
+            <strong>Modo demo:</strong> se muestran datos de ejemplo. Configure <code>Cloudbeds:ApiKey</code> y ponga <code>Cloudbeds:ModoDemo</code> en <code>false</code> para conectarse al hotel.
+        </div>
+    }
+
+    @if (autenticado)
+    {
+        <nav class="navbar navbar-expand-lg navbar-dark navbar-cocomar">
+            <div class="container">
+                <a class="navbar-brand marca" asp-controller="Panel" asp-action="Index"><i class="bi bi-water"></i> Cocomar</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"><span class="navbar-toggler-icon"></span></button>
+                <div class="collapse navbar-collapse" id="menu">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item"><a class="nav-link @Activo("Panel")" asp-controller="Panel" asp-action="Index"><i class="bi bi-speedometer2"></i> Panel</a></li>
+                        <li class="nav-item"><a class="nav-link @Activo("Disponibilidad")" asp-controller="Disponibilidad" asp-action="Index"><i class="bi bi-calendar-check"></i> Disponibilidad</a></li>
+                        <li class="nav-item"><a class="nav-link @Activo("Reservas")" asp-controller="Reservas" asp-action="Index"><i class="bi bi-journal-bookmark"></i> Reservas</a></li>
+                        <li class="nav-item"><a class="nav-link @Activo("Habitaciones")" asp-controller="Habitaciones" asp-action="Index"><i class="bi bi-door-open"></i> Habitaciones</a></li>
+                    </ul>
+                    <a class="btn btn-light btn-sm me-3" asp-controller="Reservas" asp-action="Nueva"><i class="bi bi-plus-lg"></i> Nueva reserva</a>
+                    <form asp-controller="Cuenta" asp-action="Logout" method="post" class="d-flex">
+                        <button class="btn btn-outline-light btn-sm"><i class="bi bi-box-arrow-right"></i> Salir</button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+    }
+
+    <main class="container py-4">
+        @if (TempData["Exito"] is string exito)
+        {
+            <div class="alert alert-success"><i class="bi bi-check-circle"></i> @exito</div>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @error</div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="container pb-4 small text-muted">
+        Hotel Cocomar · Integración con Cloudbeds
+    </footer>
+
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

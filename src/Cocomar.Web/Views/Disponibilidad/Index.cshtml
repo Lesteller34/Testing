@@ -1,0 +1,88 @@
+@model DisponibilidadViewModel
+@{
+    ViewData["Title"] = "Disponibilidad";
+}
+<h1 class="h3 mb-3">Consultar disponibilidad</h1>
+
+<div class="card p-3 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <input type="hidden" name="buscar" value="true" />
+        <div class="col-6 col-md-3">
+            <label asp-for="Llegada" class="form-label">Llegada</label>
+            <input asp-for="Llegada" type="date" class="form-control" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label asp-for="Salida" class="form-label">Salida</label>
+            <input asp-for="Salida" type="date" class="form-control" />
+        </div>
+        <div class="col-4 col-md-2">
+            <label asp-for="Adultos" class="form-label">Adultos</label>
+            <input asp-for="Adultos" type="number" min="1" max="20" class="form-control" />
+        </div>
+        <div class="col-4 col-md-2">
+            <label asp-for="Ninos" class="form-label">Niños</label>
+            <input asp-for="Ninos" type="number" min="0" max="20" class="form-control" />
+        </div>
+        <div class="col-4 col-md-2 d-grid">
+            <button class="btn btn-cocomar"><i class="bi bi-search"></i> Buscar</button>
+        </div>
+        <div class="col-12">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+        </div>
+    </form>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @Model.Error</div>
+}
+
+@if (Model.Buscado && Model.Error is null && ViewData.ModelState.IsValid)
+{
+    <p class="text-muted">
+        @Model.Noches noche(s) · @Model.Adultos adulto(s)@(Model.Ninos > 0 ? $", {Model.Ninos} niño(s)" : "")
+        · @Model.Resultados.Count opción(es) disponibles
+    </p>
+
+    @if (Model.Resultados.Count == 0)
+    {
+        <div class="card p-4 text-center text-muted">No hay habitaciones disponibles para esas fechas y ocupación.</div>
+    }
+
+    <div class="row g-3">
+        @foreach (var h in Model.Resultados)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card habitacion-card h-100 p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h2 class="h5 mb-0">@h.Nombre</h2>
+                        <span class="badge text-bg-info">@h.Disponibles disp.</span>
+                    </div>
+                    <div class="small text-muted mb-2">@h.PlanTarifa · hasta @h.MaxHuespedes huéspedes</div>
+                    @if (!string.IsNullOrWhiteSpace(h.Descripcion))
+                    {
+                        <p class="small mb-2">@Texto.Resumen(h.Descripcion)</p>
+                    }
+                    <div class="mt-auto d-flex justify-content-between align-items-end">
+                        <div>
+                            <div class="precio">@Model.Moneda@(h.Tarifa?.ToString("N2") ?? "—")</div>
+                            <div class="small text-muted">total de la estadía</div>
+                        </div>
+                        <a class="btn btn-cocomar btn-sm"
+                           asp-controller="Reservas" asp-action="Nueva"
+                           asp-route-llegada="@Model.Llegada.ToString("yyyy-MM-dd")"
+                           asp-route-salida="@Model.Salida.ToString("yyyy-MM-dd")"
+                           asp-route-roomTypeId="@h.RoomTypeId"
+                           asp-route-roomRateId="@h.RoomRateId"
+                           asp-route-nombreHabitacion="@h.Nombre"
+                           asp-route-tarifa="@h.Tarifa"
+                           asp-route-adultos="@Model.Adultos"
+                           asp-route-ninos="@Model.Ninos">
+                            Reservar <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

@@ -1,0 +1,35 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Iniciar sesión";
+}
+<div class="row justify-content-center mt-5">
+    <div class="col-sm-9 col-md-6 col-lg-4">
+        <div class="text-center mb-4">
+            <div class="display-6 marca" style="color:var(--cocomar-oscuro)"><i class="bi bi-water"></i> Cocomar</div>
+            <div class="text-muted">Gestión de reservas · Cloudbeds</div>
+        </div>
+        <div class="card p-4">
+            @if (ViewBag.SinContrasena == true)
+            {
+                <div class="alert alert-warning small">
+                    El acceso aún no está configurado. Defina <code>Acceso:Contrasena</code> en <code>appsettings.Production.json</code>.
+                </div>
+            }
+            <form asp-action="Login" method="post">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                <div class="mb-3">
+                    <label asp-for="Usuario" class="form-label">Usuario</label>
+                    <input asp-for="Usuario" class="form-control" autocomplete="username" autofocus />
+                    <span asp-validation-for="Usuario" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Contrasena" class="form-label">Contraseña</label>
+                    <input asp-for="Contrasena" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Contrasena" class="text-danger small"></span>
+                </div>
+                <button class="btn btn-cocomar w-100"><i class="bi bi-box-arrow-in-right"></i> Ingresar</button>
+            </form>
+        </div>
+    </div>
+</div>

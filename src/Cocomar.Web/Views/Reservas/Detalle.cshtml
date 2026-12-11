@@ -1,0 +1,80 @@
+@model ReservaDetalle
+@{
+    ViewData["Title"] = $"Reserva {Model.Id}";
+    var huespedes = Model.Huespedes(OpcionesJsonCloudbeds.Crear());
+    var habitaciones = (Model.Asignadas ?? []).Concat(Model.SinAsignar ?? []).ToList();
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <a asp-action="Index" class="small"><i class="bi bi-arrow-left"></i> Reservas</a>
+        <h1 class="h3 mb-0">Reserva @Model.Id <partial name="_Estado" model="Model.Estado" /></h1>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-calendar-range"></i> Estadía</div>
+            <div class="card-body row">
+                <div class="col-6 col-md-3"><div class="text-muted small">Llegada</div><div class="fw-semibold">@Model.Llegada</div></div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Salida</div><div class="fw-semibold">@Model.Salida</div></div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Hora estimada</div><div class="fw-semibold">@(Model.HoraLlegada ?? "—")</div></div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Origen</div><div class="fw-semibold">@(Model.Origen ?? "—")</div></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-door-closed"></i> Habitaciones</div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th>Tipo</th><th>Habitación</th><th>Fechas</th><th>Adultos</th><th>Niños</th><th class="text-end">Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in habitaciones)
+                        {
+                            <tr>
+                                <td>@h.Tipo</td>
+                                <td>@(h.Habitacion ?? "Sin asignar")</td>
+                                <td class="small">@h.Llegada → @h.Salida</td>
+                                <td>@h.Adultos</td>
+                                <td>@h.Ninos</td>
+                                <td class="text-end">@h.Total</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4 p-3">
+            <div class="d-flex justify-content-between"><span class="text-muted">Total</span><span class="fw-semibold">@(Model.Total?.ToString("N2") ?? "—")</span></div>
+            <div class="d-flex justify-content-between"><span class="text-muted">Saldo pendiente</span><span class="fw-bold text-danger">@(Model.Saldo?.ToString("N2") ?? "—")</span></div>
+            <div class="d-flex justify-content-between small mt-2"><span class="text-muted">Creada</span><span>@Model.Creada</span></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-people"></i> Huéspedes</div>
+            <ul class="list-group list-group-flush">
+                @if (huespedes.Count == 0)
+                {
+                    <li class="list-group-item">
+                        <div class="fw-semibold">@Model.Huesped</div>
+                        <div class="small text-muted">@Model.Correo</div>
+                    </li>
+                }
+                @foreach (var g in huespedes)
+                {
+                    <li class="list-group-item">
+                        <div class="fw-semibold">@g.Nombre @g.Apellido @if (g.Principal == true) { <span class="badge text-bg-light border">Principal</span> }</div>
+                        <div class="small text-muted">@g.Correo</div>
+                        @if (!string.IsNullOrWhiteSpace(g.Telefono))
+                        {
+                            <div class="small"><i class="bi bi-telephone"></i> @g.Telefono</div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

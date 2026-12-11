@@ -1,0 +1,115 @@
+@model NuevaReservaViewModel
+@{
+    ViewData["Title"] = "Nueva reserva";
+}
+<a asp-action="Index" class="small"><i class="bi bi-arrow-left"></i> Reservas</a>
+<h1 class="h3 mb-3">Nueva reserva</h1>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @Model.Error</div>
+}
+
+<form asp-action="Nueva" method="post">
+    <input type="hidden" asp-for="RoomRateId" />
+    <input type="hidden" asp-for="NombreHabitacion" />
+    <input type="hidden" asp-for="TarifaEstimada" />
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card p-3 h-100">
+                <h2 class="h6 text-muted text-uppercase mb-3">Estadía</h2>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label asp-for="Llegada" class="form-label">Llegada</label>
+                        <input asp-for="Llegada" type="date" class="form-control" />
+                        <span asp-validation-for="Llegada" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Salida" class="form-label">Salida</label>
+                        <input asp-for="Salida" type="date" class="form-control" />
+                        <span asp-validation-for="Salida" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="RoomTypeId" class="form-label"></label>
+                        <select asp-for="RoomTypeId" class="form-select">
+                            <option value="">— Elegir —</option>
+                            @foreach (var t in Model.Tipos)
+                            {
+                                <option value="@t.Id">@t.Nombre (máx. @t.MaxHuespedes)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="RoomTypeId" class="text-danger small"></span>
+                        @if (Model.TarifaEstimada is not null)
+                        {
+                            <div class="form-text">Tarifa consultada: <strong>@Model.TarifaEstimada?.ToString("N2")</strong> por la estadía (el total final lo calcula Cloudbeds).</div>
+                        }
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Adultos" class="form-label">Adultos</label>
+                        <input asp-for="Adultos" type="number" min="1" max="20" class="form-control" />
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Ninos" class="form-label">Niños</label>
+                        <input asp-for="Ninos" type="number" min="0" max="20" class="form-control" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="MetodoPago" class="form-label"></label>
+                        <select asp-for="MetodoPago" class="form-select">
+                            @foreach (var mp in NuevaReservaViewModel.MetodosPago)
+                            {
+                                <option value="@mp.Key">@mp.Value</option>
+                            }
+                        </select>
+                        <div class="form-text">No se registran datos de tarjeta aquí. El cobro se gestiona en Cloudbeds.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card p-3 h-100">
+                <h2 class="h6 text-muted text-uppercase mb-3">Huésped principal</h2>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label asp-for="Nombre" class="form-label">Nombre</label>
+                        <input asp-for="Nombre" class="form-control" />
+                        <span asp-validation-for="Nombre" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Apellido" class="form-label">Apellido</label>
+                        <input asp-for="Apellido" class="form-control" />
+                        <span asp-validation-for="Apellido" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Correo" class="form-label">Correo</label>
+                        <input asp-for="Correo" type="email" class="form-control" />
+                        <span asp-validation-for="Correo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-8">
+                        <label asp-for="Telefono" class="form-label"></label>
+                        <input asp-for="Telefono" class="form-control" placeholder="+506 8888 8888" />
+                        <span asp-validation-for="Telefono" class="text-danger small"></span>
+                    </div>
+                    <div class="col-4">
+                        <label asp-for="Pais" class="form-label"></label>
+                        <input asp-for="Pais" class="form-control text-uppercase" maxlength="2" />
+                        <span asp-validation-for="Pais" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="EnviarConfirmacion" class="form-check-input" />
+                            <label asp-for="EnviarConfirmacion" class="form-check-label"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-cocomar"><i class="bi bi-check2-circle"></i> Crear reserva en Cloudbeds</button>
+        <a asp-controller="Disponibilidad" asp-action="Index" class="btn btn-outline-secondary">Consultar disponibilidad</a>
+    </div>
+</form>

@@ -1,0 +1,15 @@
+:root { --cocomar: #0e7490; --cocomar-oscuro: #164e63; --arena: #fef3c7; }
+body { background: #f4f7f9; }
+.navbar-cocomar { background: linear-gradient(90deg, var(--cocomar-oscuro), var(--cocomar)); }
+.navbar-cocomar .nav-link { color: rgba(255,255,255,.8); }
+.navbar-cocomar .nav-link:hover, .navbar-cocomar .nav-link.active { color: #fff; }
+.marca { font-weight: 700; letter-spacing: .02em; }
+.card { border: 0; box-shadow: 0 1px 3px rgba(15, 23, 42, .08); border-radius: 14px; }
+.card-header { background: #fff; border-bottom: 1px solid #eef2f5; font-weight: 600; border-radius: 14px 14px 0 0 !important; }
+.stat { font-size: 1.8rem; font-weight: 700; color: var(--cocomar-oscuro); }
+.badge-estado { font-weight: 500; }
+.banner-demo { background: var(--arena); border-bottom: 1px solid #fcd34d; }
+.habitacion-card .precio { font-size: 1.5rem; font-weight: 700; color: var(--cocomar); }
+.btn-cocomar { background: var(--cocomar); border-color: var(--cocomar); color: #fff; }
+.btn-cocomar:hover { background: var(--cocomar-oscuro); border-color: var(--cocomar-oscuro); color: #fff; }
+.table > :not(caption) > * > * { vertical-align: middle; }

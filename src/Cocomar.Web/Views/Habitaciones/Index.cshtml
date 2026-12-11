@@ -1,0 +1,37 @@
+@model List<TipoHabitacion>
+@{
+    ViewData["Title"] = "Habitaciones";
+}
+<h1 class="h3 mb-3">Tipos de habitación</h1>
+
+@if (ViewBag.Error is string error)
+{
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> @error</div>
+}
+
+<div class="row g-3">
+    @foreach (var t in Model)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 p-3">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h2 class="h5">@t.Nombre</h2>
+                    <span class="badge text-bg-light border">@t.NombreCorto</span>
+                </div>
+                <div class="small text-muted mb-2">
+                    ID <code>@t.Id</code> · @t.Unidades unidades · hasta @t.MaxHuespedes huéspedes
+                </div>
+                <p class="small">@Texto.Resumen(t.Descripcion, 220)</p>
+                @if (t.Caracteristicas is { Count: > 0 })
+                {
+                    <div class="mt-auto">
+                        @foreach (var c in t.Caracteristicas.Take(8))
+                        {
+                            <span class="badge text-bg-light border me-1 mb-1">@c</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
