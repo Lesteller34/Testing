@@ -30,6 +30,18 @@
                 <li><i class="bi @Ok(ViewBag.TieneSecreto)"></i> Clave secreta de la app (<code>WhatsApp:AppSecret</code>)</li>
                 <li><i class="bi @Ok(ViewBag.PuedeEnviar)"></i> Envío de respuestas (<code>AccessToken</code> y <code>PhoneNumberId</code>)</li>
             </ul>
+            <div class="small mt-3 p-2 rounded bg-light border">
+                <strong>Webhooks recibidos desde el último reinicio:</strong> @ViewBag.Webhooks
+                @if (ViewBag.UltimoWebhook is DateTime ult)
+                {
+                    <div class="text-muted">Último: @ult.ToString("dd/MM HH:mm:ss")</div>
+                    <code class="d-block text-break" style="font-size:.75rem">@ViewBag.UltimoResumen</code>
+                }
+                else
+                {
+                    <div class="text-muted">Meta todavía no ha enviado nada a esta URL.</div>
+                }
+            </div>
             @if ((int)ViewBag.FirmasInvalidas > 0)
             {
                 <div class="alert alert-danger small mt-3 mb-0">

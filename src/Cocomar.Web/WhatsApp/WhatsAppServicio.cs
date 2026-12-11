@@ -30,6 +30,11 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
     /// <summary>Firmas de webhook rechazadas desde que arrancó la app (si sube, el AppSecret está mal).</summary>
     public int FirmasInvalidas;
 
+    /// <summary>Cantidad de webhooks recibidos (de cualquier tipo) y el último, para diagnóstico.</summary>
+    public int WebhooksRecibidos;
+    public DateTime? UltimoWebhook;
+    public string? UltimoWebhookResumen;
+
     public IReadOnlyList<MensajeWhatsApp> Registro => _registro.Reverse().ToList();
 
     public bool PuedeEnviar => !string.IsNullOrWhiteSpace(_o.AccessToken) && !string.IsNullOrWhiteSpace(_o.PhoneNumberId);
@@ -54,6 +59,10 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
     /// <summary>Lee el JSON del webhook y procesa cada mensaje entrante.</summary>
     public void Procesar(string cuerpo)
     {
+        Interlocked.Increment(ref WebhooksRecibidos);
+        UltimoWebhook = DateTime.Now;
+        UltimoWebhookResumen = cuerpo.Length > 400 ? cuerpo[..400] + "…" : cuerpo;
+
         using var doc = JsonDocument.Parse(cuerpo);
         var raiz = doc.RootElement;
         if (!raiz.TryGetProperty("entry", out var entradas)) return;

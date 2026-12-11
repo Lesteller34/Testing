@@ -68,6 +68,9 @@ public class WhatsAppController(WhatsAppServicio servicio, WhatsAppEnviador envi
         ViewBag.TieneSecreto = !string.IsNullOrWhiteSpace(opciones.Value.AppSecret);
         ViewBag.Url = $"{Request.Scheme}://{Request.Host}/webhooks/whatsapp";
         ViewBag.FirmasInvalidas = servicio.FirmasInvalidas;
+        ViewBag.Webhooks = servicio.WebhooksRecibidos;
+        ViewBag.UltimoWebhook = servicio.UltimoWebhook;
+        ViewBag.UltimoResumen = servicio.UltimoWebhookResumen;
         ViewBag.Conversaciones = BotReservas.Activas.OrderByDescending(c => c.UltimoMensaje).Take(30).ToList();
         return View(servicio.Registro);
     }
