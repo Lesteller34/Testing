@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cocomar.Web.Cloudbeds;
+using Cocomar.Web.WhatsApp;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Localization;
@@ -19,6 +20,12 @@ else
 {
     builder.Services.AddHttpClient<ICloudbedsClient, CloudbedsClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
 }
+
+// ---------- WhatsApp Cloud API (webhook en /webhooks/whatsapp) ----------
+builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection("WhatsApp"));
+builder.Services.AddSingleton<WhatsAppServicio>();
+builder.Services.AddHostedService<WhatsAppEnvioWorker>();
+builder.Services.AddHttpClient("whatsapp", c => c.Timeout = TimeSpan.FromSeconds(20));
 
 // ---------- Acceso: un usuario administrador definido en la configuración ----------
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

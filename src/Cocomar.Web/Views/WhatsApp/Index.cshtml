@@ -1,0 +1,50 @@
+@using Cocomar.Web.WhatsApp
+@model IReadOnlyList<MensajeWhatsApp>
+@{
+    ViewData["Title"] = "WhatsApp";
+    string Ok(bool v) => v ? "text-success bi-check-circle-fill" : "text-danger bi-x-circle-fill";
+}
+<h1 class="h3 mb-3"><i class="bi bi-whatsapp text-success"></i> WhatsApp</h1>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card p-3">
+            <h2 class="h6 text-muted text-uppercase">Configuración del webhook</h2>
+            <label class="form-label small mb-1">URL de devolución de llamada (copie esto en Meta)</label>
+            <input class="form-control mb-3" readonly value="@ViewBag.Url" onclick="this.select()" />
+            <ul class="list-unstyled small mb-0">
+                <li><i class="bi @Ok(ViewBag.TieneToken)"></i> Token de verificación (<code>WhatsApp:VerifyToken</code>)</li>
+                <li><i class="bi @Ok(ViewBag.TieneSecreto)"></i> Clave secreta de la app (<code>WhatsApp:AppSecret</code>)</li>
+                <li><i class="bi @Ok(ViewBag.PuedeEnviar)"></i> Envío de respuestas (<code>AccessToken</code> y <code>PhoneNumberId</code>)</li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span>Últimos mensajes</span>
+                <a href="/WhatsApp" class="small"><i class="bi bi-arrow-clockwise"></i> Actualizar</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                @if (Model.Count == 0)
+                {
+                    <li class="list-group-item text-muted text-center py-4">
+                        Aún no llegan mensajes. Envíe un WhatsApp al número de prueba y actualice esta página.
+                    </li>
+                }
+                @foreach (var m in Model)
+                {
+                    var color = m.Direccion switch { "Recibido" => "primary", "Enviado" => "success", _ => "danger" };
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between small">
+                            <span><span class="badge text-bg-@color">@m.Direccion</span> <strong>@m.Telefono</strong> @m.Nombre</span>
+                            <span class="text-muted">@m.Fecha.ToString("dd/MM HH:mm:ss")</span>
+                        </div>
+                        <div class="mt-1">@m.Texto</div>
+                    </li>
+                }
+            </ul>
+        </div>
+        <p class="small text-muted mt-2">El registro se guarda en memoria y se borra cuando se recicla el sitio.</p>
+    </div>
+</div>

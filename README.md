@@ -57,3 +57,15 @@ dotnet user-secrets set "Cloudbeds:ModoDemo" "false"
 
 El proyecto usa `AspNetCoreHostingModel = OutOfProcess` para poder compartir el pool de IIS
 con otras aplicaciones .NET (evita el error 500.35).
+
+## WhatsApp (Cloud API de Meta)
+
+La app recibe los mensajes de WhatsApp en un webhook y responde automáticamente con un mensaje de bienvenida.
+
+- **URL de devolución de llamada** para Meta: `https://SU-DOMINIO/webhooks/whatsapp`
+- **Token de verificación**: una palabra que usted inventa; va igual en Meta y en `WhatsApp:VerifyToken`.
+- `WhatsApp:AppSecret`: *Configuración de la app → Básica → Clave secreta* (valida la firma de cada mensaje).
+- `WhatsApp:AccessToken` y `WhatsApp:PhoneNumberId`: en *WhatsApp → Configuración de la API* (Paso 1 "Pruébalo").
+- La página **WhatsApp** del menú muestra la URL a copiar, qué falta configurar y los últimos mensajes.
+
+El sitio debe tener **HTTPS con certificado válido**; Meta no acepta certificados autofirmados.

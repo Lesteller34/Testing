@@ -1,0 +1,153 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using Microsoft.Extensions.Options;
+
+namespace Cocomar.Web.WhatsApp;
+
+/// <summary>Mensaje recibido o enviado, para el registro que se ve en la página "WhatsApp".</summary>
+public record MensajeWhatsApp(DateTime Fecha, string Direccion, string Telefono, string? Nombre, string Tipo, string Texto);
+
+/// <summary>
+/// Procesa los webhooks de WhatsApp Cloud API: valida la firma, guarda los últimos mensajes en memoria
+/// y pone en cola las respuestas para enviarlas en segundo plano (Meta exige responder 200 rápido).
+/// </summary>
+public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsAppServicio> log)
+{
+    private readonly WhatsAppOptions _o = opciones.Value;
+    private readonly ConcurrentQueue<MensajeWhatsApp> _registro = new();
+    private readonly ConcurrentDictionary<string, byte> _procesados = new();
+
+    /// <summary>Respuestas pendientes de enviar (las consume WhatsAppEnvioWorker).</summary>
+    public Channel<(string Telefono, string Texto)> Salida { get; } = Channel.CreateUnbounded<(string, string)>();
+
+    public IReadOnlyList<MensajeWhatsApp> Registro => _registro.Reverse().ToList();
+
+    public bool PuedeEnviar => !string.IsNullOrWhiteSpace(_o.AccessToken) && !string.IsNullOrWhiteSpace(_o.PhoneNumberId);
+
+    /// <summary>Verifica la cabecera X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(cuerpo, AppSecret).</summary>
+    public bool FirmaValida(string cuerpo, string? firma)
+    {
+        if (string.IsNullOrWhiteSpace(_o.AppSecret))
+        {
+            log.LogWarning("WhatsApp:AppSecret no está configurado; no se valida la firma del webhook.");
+            return true;
+        }
+        if (firma is null || !firma.StartsWith("sha256=")) return false;
+
+        var esperado = HMACSHA256.HashData(Encoding.UTF8.GetBytes(_o.AppSecret), Encoding.UTF8.GetBytes(cuerpo));
+        byte[] recibido;
+        try { recibido = Convert.FromHexString(firma["sha256=".Length..]); }
+        catch (FormatException) { return false; }
+        return CryptographicOperations.FixedTimeEquals(esperado, recibido);
+    }
+
+    /// <summary>Lee el JSON del webhook y procesa cada mensaje entrante.</summary>
+    public void Procesar(string cuerpo)
+    {
+        using var doc = JsonDocument.Parse(cuerpo);
+        var raiz = doc.RootElement;
+        if (!raiz.TryGetProperty("entry", out var entradas)) return;
+
+        foreach (var entrada in entradas.EnumerateArray())
+        {
+            if (!entrada.TryGetProperty("changes", out var cambios)) continue;
+            foreach (var cambio in cambios.EnumerateArray())
+            {
+                if (!cambio.TryGetProperty("value", out var valor)) continue;
+
+                // Nombre del contacto (si viene)
+                string? nombre = null;
+                if (valor.TryGetProperty("contacts", out var contactos) && contactos.GetArrayLength() > 0 &&
+                    contactos[0].TryGetProperty("profile", out var perfil) && perfil.TryGetProperty("name", out var n))
+                {
+                    nombre = n.GetString();
+                }
+
+                if (!valor.TryGetProperty("messages", out var mensajes)) continue; // p. ej. actualizaciones de estado
+
+                foreach (var m in mensajes.EnumerateArray())
+                {
+                    var id = m.TryGetProperty("id", out var i) ? i.GetString() ?? "" : "";
+                    if (id.Length > 0 && !_procesados.TryAdd(id, 0)) continue; // Meta puede reenviar el mismo mensaje
+
+                    var de = m.TryGetProperty("from", out var f) ? f.GetString() ?? "" : "";
+                    var tipo = m.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+                    var texto = tipo == "text" && m.TryGetProperty("text", out var tx) && tx.TryGetProperty("body", out var b)
+                        ? b.GetString() ?? ""
+                        : $"[{tipo}]";
+
+                    Registrar(new MensajeWhatsApp(DateTime.Now, "Recibido", de, nombre, tipo, texto));
+                    log.LogInformation("WhatsApp de {Telefono} ({Nombre}): {Texto}", de, nombre, texto);
+
+                    if (_o.RespuestaAutomatica && de.Length > 0)
+                    {
+                        Salida.Writer.TryWrite((de, _o.MensajeBienvenida));
+                    }
+                }
+            }
+        }
+    }
+
+    public void Registrar(MensajeWhatsApp m)
+    {
+        _registro.Enqueue(m);
+        while (_registro.Count > 100 && _registro.TryDequeue(out _)) { }
+        if (_procesados.Count > 5000) _procesados.Clear();
+    }
+}
+
+/// <summary>Envía en segundo plano las respuestas en cola mediante la Graph API de Meta.</summary>
+public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IHttpClientFactory fabrica, IOptions<WhatsAppOptions> opciones,
+    ILogger<WhatsAppEnvioWorker> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var o = opciones.Value;
+        await foreach (var (telefono, texto) in servicio.Salida.Reader.ReadAllAsync(ct))
+        {
+            if (!servicio.PuedeEnviar)
+            {
+                log.LogWarning("No se respondió a {Telefono}: falta WhatsApp:AccessToken o WhatsApp:PhoneNumberId.", telefono);
+                continue;
+            }
+
+            try
+            {
+                var http = fabrica.CreateClient("whatsapp");
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{o.GraphVersion}/{o.PhoneNumberId}/messages")
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        messaging_product = "whatsapp",
+                        recipient_type = "individual",
+                        to = telefono,
+                        type = "text",
+                        text = new { body = texto },
+                    }),
+                };
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.AccessToken);
+
+                using var resp = await http.SendAsync(req, ct);
+                if (resp.IsSuccessStatusCode)
+                {
+                    servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Enviado", telefono, null, "text", texto));
+                }
+                else
+                {
+                    var error = await resp.Content.ReadAsStringAsync(ct);
+                    log.LogWarning("Meta rechazó el envío a {Telefono} ({Codigo}): {Error}", telefono, (int)resp.StatusCode, error);
+                    servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", $"HTTP {(int)resp.StatusCode}: {error[..Math.Min(error.Length, 300)]}"));
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Error al enviar WhatsApp a {Telefono}.", telefono);
+            }
+        }
+    }
+}
