@@ -3,12 +3,25 @@
 @{
     ViewData["Title"] = "WhatsApp";
     string Ok(bool v) => v ? "text-success bi-check-circle-fill" : "text-danger bi-x-circle-fill";
+    var conversaciones = (List<Conversacion>)ViewBag.Conversaciones;
+    string NombrePaso(PasoBot p) => p switch
+    {
+        PasoBot.Menu => "En el menú",
+        PasoBot.EsperandoFechas => "Indicando fechas",
+        PasoBot.EsperandoPersonas => "Indicando personas",
+        PasoBot.EsperandoOpcion => "Eligiendo habitación",
+        PasoBot.EsperandoNombre => "Dando su nombre",
+        PasoBot.EsperandoCorreo => "Dando su correo",
+        PasoBot.EsperandoConfirmacion => "Por confirmar",
+        PasoBot.ConPersona => "Pidió una persona",
+        _ => p.ToString(),
+    };
 }
 <h1 class="h3 mb-3"><i class="bi bi-whatsapp text-success"></i> WhatsApp</h1>
 
 <div class="row g-4">
     <div class="col-lg-5">
-        <div class="card p-3">
+        <div class="card p-3 mb-4">
             <h2 class="h6 text-muted text-uppercase">Configuración del webhook</h2>
             <label class="form-label small mb-1">URL de devolución de llamada (copie esto en Meta)</label>
             <input class="form-control mb-3" readonly value="@ViewBag.Url" onclick="this.select()" />
@@ -17,8 +30,57 @@
                 <li><i class="bi @Ok(ViewBag.TieneSecreto)"></i> Clave secreta de la app (<code>WhatsApp:AppSecret</code>)</li>
                 <li><i class="bi @Ok(ViewBag.PuedeEnviar)"></i> Envío de respuestas (<code>AccessToken</code> y <code>PhoneNumberId</code>)</li>
             </ul>
+            @if ((int)ViewBag.FirmasInvalidas > 0)
+            {
+                <div class="alert alert-danger small mt-3 mb-0">
+                    <i class="bi bi-shield-exclamation"></i> Se rechazaron <strong>@ViewBag.FirmasInvalidas</strong> mensaje(s) por firma inválida.
+                    El valor de <code>WhatsApp:AppSecret</code> no coincide con la <em>Clave secreta de la app</em> de Meta.
+                </div>
+            }
+        </div>
+
+        <div class="card p-3 mb-4">
+            <h2 class="h6 text-muted text-uppercase">Responder manualmente</h2>
+            <form method="post" action="/WhatsApp/Responder">
+                @Html.AntiForgeryToken()
+                <input name="telefono" id="telefono" class="form-control mb-2" placeholder="Teléfono con código de país, ej. 50688887777" />
+                <textarea name="texto" class="form-control mb-2" rows="3" placeholder="Mensaje"></textarea>
+                <button class="btn btn-success btn-sm"><i class="bi bi-send"></i> Enviar</button>
+            </form>
+            <div class="form-text">Solo funciona si el cliente escribió en las últimas 24 horas.</div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Conversaciones activas</div>
+            <ul class="list-group list-group-flush small">
+                @if (conversaciones.Count == 0)
+                {
+                    <li class="list-group-item text-muted">Ninguna todavía.</li>
+                }
+                @foreach (var c in conversaciones)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <div>
+                            <a href="#" onclick="document.getElementById('telefono').value='@c.Telefono';return false;"><strong>@c.Telefono</strong></a> @c.NombrePerfil
+                            <div>
+                                <span class="badge @(c.Paso == PasoBot.ConPersona ? "text-bg-warning" : "text-bg-light border")">@NombrePaso(c.Paso)</span>
+                                <span class="text-muted">@c.UltimoMensaje.ToString("dd/MM HH:mm")</span>
+                            </div>
+                        </div>
+                        @if (c.Paso == PasoBot.ConPersona)
+                        {
+                            <form method="post" action="/WhatsApp/ReactivarBot">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="telefono" value="@c.Telefono" />
+                                <button class="btn btn-outline-secondary btn-sm" title="Devolver al asistente automático"><i class="bi bi-robot"></i></button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
         </div>
     </div>
+
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header d-flex justify-content-between">
@@ -29,7 +91,7 @@
                 @if (Model.Count == 0)
                 {
                     <li class="list-group-item text-muted text-center py-4">
-                        Aún no llegan mensajes. Envíe un WhatsApp al número de prueba y actualice esta página.
+                        Aún no llegan mensajes. Envíe un WhatsApp al número del hotel y actualice esta página.
                     </li>
                 }
                 @foreach (var m in Model)
@@ -40,11 +102,11 @@
                             <span><span class="badge text-bg-@color">@m.Direccion</span> <strong>@m.Telefono</strong> @m.Nombre</span>
                             <span class="text-muted">@m.Fecha.ToString("dd/MM HH:mm:ss")</span>
                         </div>
-                        <div class="mt-1">@m.Texto</div>
+                        <div class="mt-1" style="white-space:pre-line">@m.Texto</div>
                     </li>
                 }
             </ul>
         </div>
-        <p class="small text-muted mt-2">El registro se guarda en memoria y se borra cuando se recicla el sitio.</p>
+        <p class="small text-muted mt-2">El registro y las conversaciones se guardan en memoria y se borran cuando se recicla el sitio.</p>
     </div>
 </div>

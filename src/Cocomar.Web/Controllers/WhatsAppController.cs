@@ -9,7 +9,8 @@ namespace Cocomar.Web.Controllers;
 /// Webhook de WhatsApp Cloud API.
 /// URL para Meta ("URL de devolución de llamada"):  https://SU-DOMINIO/webhooks/whatsapp
 /// </summary>
-public class WhatsAppController(WhatsAppServicio servicio, IOptions<WhatsAppOptions> opciones, ILogger<WhatsAppController> log) : Controller
+public class WhatsAppController(WhatsAppServicio servicio, WhatsAppEnviador enviador, IOptions<WhatsAppOptions> opciones,
+    ILogger<WhatsAppController> log) : Controller
 {
     /// <summary>Verificación: Meta envía hub.mode=subscribe, hub.verify_token y hub.challenge; se devuelve el challenge.</summary>
     [AllowAnonymous]
@@ -41,7 +42,8 @@ public class WhatsAppController(WhatsAppServicio servicio, IOptions<WhatsAppOpti
 
         if (!servicio.FirmaValida(cuerpo, Request.Headers["X-Hub-Signature-256"]))
         {
-            log.LogWarning("Webhook de WhatsApp con firma inválida; se ignora.");
+            Interlocked.Increment(ref servicio.FirmasInvalidas);
+            log.LogWarning("Webhook de WhatsApp con firma inválida; se ignora. Revise WhatsApp:AppSecret.");
             return Unauthorized();
         }
 
@@ -65,6 +67,37 @@ public class WhatsAppController(WhatsAppServicio servicio, IOptions<WhatsAppOpti
         ViewBag.TieneToken = !string.IsNullOrWhiteSpace(opciones.Value.VerifyToken);
         ViewBag.TieneSecreto = !string.IsNullOrWhiteSpace(opciones.Value.AppSecret);
         ViewBag.Url = $"{Request.Scheme}://{Request.Host}/webhooks/whatsapp";
+        ViewBag.FirmasInvalidas = servicio.FirmasInvalidas;
+        ViewBag.Conversaciones = BotReservas.Activas.OrderByDescending(c => c.UltimoMensaje).Take(30).ToList();
         return View(servicio.Registro);
+    }
+
+    /// <summary>Respuesta manual del personal del hotel (por ejemplo, cuando el cliente pidió hablar con una persona).</summary>
+    [HttpPost("/WhatsApp/Responder")]
+    public async Task<IActionResult> Responder(string telefono, string texto, CancellationToken ct)
+    {
+        telefono = new string((telefono ?? "").Where(char.IsDigit).ToArray());
+        if (telefono.Length < 8 || string.IsNullOrWhiteSpace(texto))
+        {
+            TempData["Error"] = "Indique el teléfono y el mensaje.";
+        }
+        else if (await enviador.EnviarTextoAsync(telefono, texto.Trim(), ct))
+        {
+            TempData["Exito"] = $"Mensaje enviado a {telefono}.";
+        }
+        else
+        {
+            TempData["Error"] = "Meta no aceptó el mensaje. Si pasaron más de 24 h desde el último mensaje del cliente, solo se le puede escribir con una plantilla aprobada.";
+        }
+        return Redirect("/WhatsApp");
+    }
+
+    /// <summary>Devuelve la conversación al bot automático.</summary>
+    [HttpPost("/WhatsApp/ReactivarBot")]
+    public IActionResult ReactivarBot(string telefono)
+    {
+        BotReservas.ReactivarBot(telefono);
+        TempData["Exito"] = $"El asistente automático vuelve a atender a {telefono}.";
+        return Redirect("/WhatsApp");
     }
 }

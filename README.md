@@ -60,7 +60,16 @@ con otras aplicaciones .NET (evita el error 500.35).
 
 ## WhatsApp (Cloud API de Meta)
 
-La app recibe los mensajes de WhatsApp en un webhook y responde automáticamente con un mensaje de bienvenida.
+La app recibe los mensajes de WhatsApp en un webhook y los atiende con un **bot de reservas**
+(`src/Cocomar.Web/WhatsApp/BotReservas.cs`):
+
+1. Menú: *1* disponibilidad y reserva, *2* información del hotel, *3* hablar con una persona.
+2. Entiende fechas escritas de muchas formas (`20/12 al 23/12`, `del 5 al 8 de enero`, `mañana 3 noches`) y personas (`2 adultos y 1 niño`, `somos dos`).
+3. Consulta la disponibilidad en Cloudbeds, muestra las opciones con precio y pide nombre y correo.
+4. Muestra un resumen y, si el cliente responde *SÍ*, crea la reserva en Cloudbeds y le envía el número.
+5. Con *asesor* o la opción *3*, el bot se pausa 12 h para ese cliente y el personal responde desde la página **WhatsApp**.
+
+En cualquier momento el cliente puede escribir *menu* o *cancelar*.
 
 - **URL de devolución de llamada** para Meta: `https://SU-DOMINIO/webhooks/whatsapp`
 - **Token de verificación**: una palabra que usted inventa; va igual en Meta y en `WhatsApp:VerifyToken`.

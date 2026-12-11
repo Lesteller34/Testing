@@ -24,6 +24,8 @@ else
 // ---------- WhatsApp Cloud API (webhook en /webhooks/whatsapp) ----------
 builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection("WhatsApp"));
 builder.Services.AddSingleton<WhatsAppServicio>();
+builder.Services.AddSingleton<WhatsAppEnviador>();
+builder.Services.AddScoped<BotReservas>();
 builder.Services.AddHostedService<WhatsAppEnvioWorker>();
 builder.Services.AddHttpClient("whatsapp", c => c.Timeout = TimeSpan.FromSeconds(20));
 

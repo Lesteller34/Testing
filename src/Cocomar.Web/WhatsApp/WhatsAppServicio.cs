@@ -22,8 +22,12 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
     private readonly ConcurrentQueue<MensajeWhatsApp> _registro = new();
     private readonly ConcurrentDictionary<string, byte> _procesados = new();
 
-    /// <summary>Respuestas pendientes de enviar (las consume WhatsAppEnvioWorker).</summary>
-    public Channel<(string Telefono, string Texto)> Salida { get; } = Channel.CreateUnbounded<(string, string)>();
+    /// <summary>Mensajes recibidos pendientes de atender por el bot (los consume WhatsAppEnvioWorker).</summary>
+    public Channel<(string Telefono, string? Nombre, string Tipo, string Texto)> Entrada { get; } =
+        Channel.CreateUnbounded<(string, string?, string, string)>();
+
+    /// <summary>Firmas de webhook rechazadas desde que arrancó la app (si sube, el AppSecret está mal).</summary>
+    public int FirmasInvalidas;
 
     public IReadOnlyList<MensajeWhatsApp> Registro => _registro.Reverse().ToList();
 
@@ -86,7 +90,7 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
 
                     if (_o.RespuestaAutomatica && de.Length > 0)
                     {
-                        Salida.Writer.TryWrite((de, _o.MensajeBienvenida));
+                        Entrada.Writer.TryWrite((de, nombre, tipo, texto));
                     }
                 }
             }
@@ -101,53 +105,90 @@ public class WhatsAppServicio(IOptions<WhatsAppOptions> opciones, ILogger<WhatsA
     }
 }
 
-/// <summary>Envía en segundo plano las respuestas en cola mediante la Graph API de Meta.</summary>
-public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IHttpClientFactory fabrica, IOptions<WhatsAppOptions> opciones,
+/// <summary>
+/// Atiende en segundo plano los mensajes recibidos: pide la respuesta al bot y la envía por la Graph API de Meta.
+/// </summary>
+public class WhatsAppEnvioWorker(WhatsAppServicio servicio, IServiceScopeFactory scopes, WhatsAppEnviador enviador,
     ILogger<WhatsAppEnvioWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        var o = opciones.Value;
-        await foreach (var (telefono, texto) in servicio.Salida.Reader.ReadAllAsync(ct))
+        await foreach (var (telefono, nombre, tipo, texto) in servicio.Entrada.Reader.ReadAllAsync(ct))
         {
-            if (!servicio.PuedeEnviar)
-            {
-                log.LogWarning("No se respondió a {Telefono}: falta WhatsApp:AccessToken o WhatsApp:PhoneNumberId.", telefono);
-                continue;
-            }
-
             try
             {
-                var http = fabrica.CreateClient("whatsapp");
-                using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{o.GraphVersion}/{o.PhoneNumberId}/messages")
+                List<string> respuestas;
+                if (tipo != "text")
                 {
-                    Content = JsonContent.Create(new
-                    {
-                        messaging_product = "whatsapp",
-                        recipient_type = "individual",
-                        to = telefono,
-                        type = "text",
-                        text = new { body = texto },
-                    }),
-                };
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.AccessToken);
-
-                using var resp = await http.SendAsync(req, ct);
-                if (resp.IsSuccessStatusCode)
-                {
-                    servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Enviado", telefono, null, "text", texto));
+                    respuestas = ["Por ahora solo puedo leer mensajes de texto. ✍️ Escriba *menu* para ver las opciones."];
                 }
                 else
                 {
-                    var error = await resp.Content.ReadAsStringAsync(ct);
-                    log.LogWarning("Meta rechazó el envío a {Telefono} ({Codigo}): {Error}", telefono, (int)resp.StatusCode, error);
-                    servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", $"HTTP {(int)resp.StatusCode}: {error[..Math.Min(error.Length, 300)]}"));
+                    using var scope = scopes.CreateScope();
+                    var bot = scope.ServiceProvider.GetRequiredService<BotReservas>();
+                    respuestas = await bot.ResponderAsync(telefono, nombre, texto, ct);
+                }
+
+                foreach (var r in respuestas)
+                {
+                    await enviador.EnviarTextoAsync(telefono, r, ct);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                log.LogError(ex, "Error al enviar WhatsApp a {Telefono}.", telefono);
+                log.LogError(ex, "Error atendiendo el mensaje de {Telefono}.", telefono);
             }
+        }
+    }
+}
+
+/// <summary>Envía mensajes de texto por WhatsApp Cloud API y los anota en el registro.</summary>
+public class WhatsAppEnviador(WhatsAppServicio servicio, IHttpClientFactory fabrica, IOptions<WhatsAppOptions> opciones,
+    ILogger<WhatsAppEnviador> log)
+{
+    public async Task<bool> EnviarTextoAsync(string telefono, string texto, CancellationToken ct = default)
+    {
+        var o = opciones.Value;
+        if (!servicio.PuedeEnviar)
+        {
+            log.LogWarning("No se respondió a {Telefono}: falta WhatsApp:AccessToken o WhatsApp:PhoneNumberId.", telefono);
+            servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", "Falta AccessToken o PhoneNumberId; no se envió: " + texto));
+            return false;
+        }
+
+        try
+        {
+            var http = fabrica.CreateClient("whatsapp");
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{o.GraphVersion}/{o.PhoneNumberId}/messages")
+            {
+                Content = JsonContent.Create(new
+                {
+                    messaging_product = "whatsapp",
+                    recipient_type = "individual",
+                    to = telefono,
+                    type = "text",
+                    text = new { preview_url = false, body = texto },
+                }),
+            };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.AccessToken);
+
+            using var resp = await http.SendAsync(req, ct);
+            if (resp.IsSuccessStatusCode)
+            {
+                servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Enviado", telefono, null, "text", texto));
+                return true;
+            }
+
+            var error = await resp.Content.ReadAsStringAsync(ct);
+            log.LogWarning("Meta rechazó el envío a {Telefono} ({Codigo}): {Error}", telefono, (int)resp.StatusCode, error);
+            servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", $"HTTP {(int)resp.StatusCode}: {error[..Math.Min(error.Length, 300)]}"));
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "Error al enviar WhatsApp a {Telefono}.", telefono);
+            servicio.Registrar(new MensajeWhatsApp(DateTime.Now, "Error", telefono, null, "error", ex.Message));
+            return false;
         }
     }
 }
