@@ -104,6 +104,14 @@ public class BotReservas(ICloudbedsClient cloudbeds, ILogger<BotReservas> log)
             c.Reiniciar();
             return ["Listo, cancelé la solicitud. Escriba *menu* cuando quiera empezar de nuevo. 🙂"];
         }
+        if (t.Contains("eliminar mis datos") || t.Contains("borrar mis datos"))
+        {
+            c.Paso = PasoBot.ConPersona;
+            c.AtencionHumanaDesde = DateTime.Now;
+            log.LogWarning("Solicitud de eliminación de datos de {Telefono}.", c.Telefono);
+            return ["Recibimos su solicitud para eliminar sus datos. 🗑️ Una persona del hotel la atenderá y le confirmará por este chat " +
+                    "en un plazo máximo de 5 días hábiles."];
+        }
         if (t.Contains("asesor") || t.Contains("persona real") || t.Contains("humano") || t.Contains("recepcion"))
         {
             return PasarAPersona(c);

@@ -1,0 +1,43 @@
+@model Cocomar.Web.Controllers.DatosHotel
+@{
+    ViewData["Title"] = "Eliminar sus datos";
+}
+<div class="card p-4 p-md-5 mx-auto" style="max-width: 860px">
+    <h1 class="h3 mb-1">Instrucciones para eliminar sus datos</h1>
+    <p class="text-muted">@Model.Nombre</p>
+
+    <p>
+        Si usted se comunicó con @Model.Nombre por WhatsApp o hizo una reserva con nosotros, puede pedir en cualquier momento
+        que eliminemos sus datos personales.
+    </p>
+
+    <h2 class="h5 mt-4">Cómo solicitarlo</h2>
+    <ol>
+        <li>
+            Escríbanos
+            @if (!string.IsNullOrWhiteSpace(Model.Correo))
+            {
+                <span>al correo <a href="mailto:@Model.Correo?subject=Eliminar%20mis%20datos">@Model.Correo</a></span>
+            }
+            else
+            {
+                <span>por WhatsApp</span>
+            }
+            con el asunto <strong>«Eliminar mis datos»</strong>.
+        </li>
+        <li>Indique el número de teléfono de WhatsApp con el que nos escribió y, si lo tiene, su número de reserva.</li>
+        <li>Si lo prefiere, también puede escribir <strong>«Eliminar mis datos»</strong> en nuestro chat de WhatsApp.</li>
+    </ol>
+
+    <h2 class="h5 mt-4">Qué pasa después</h2>
+    <ul>
+        <li>Verificaremos su identidad para proteger su información.</li>
+        <li>Eliminaremos sus mensajes y sus datos de contacto en un plazo máximo de 5 días hábiles y le confirmaremos cuando esté hecho.</li>
+        <li>
+            Los datos de reservas ya realizadas que estemos obligados a conservar por ley (por ejemplo, para fines contables o
+            tributarios) se conservarán solo durante el plazo exigido y no se usarán para ningún otro fin.
+        </li>
+    </ul>
+
+    <p class="mt-4 mb-0">Consulte también nuestra <a href="/privacidad">Política de privacidad</a>.</p>
+</div>

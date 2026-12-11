@@ -1,0 +1,68 @@
+@model Cocomar.Web.Controllers.DatosHotel
+@{
+    ViewData["Title"] = "Política de privacidad";
+}
+<div class="card p-4 p-md-5 mx-auto" style="max-width: 860px">
+    <h1 class="h3 mb-1">Política de privacidad</h1>
+    <p class="text-muted">@Model.Nombre · Última actualización: @Model.Fecha</p>
+
+    <p>
+        En <strong>@Model.Nombre</strong> respetamos su privacidad. Esta política explica qué datos personales recopilamos
+        cuando usted se comunica con nosotros por WhatsApp o hace una reserva, para qué los usamos y cuáles son sus derechos,
+        de acuerdo con la Ley de Protección de la Persona frente al Tratamiento de sus Datos Personales de Costa Rica (Ley N.° 8968).
+    </p>
+
+    <h2 class="h5 mt-4">1. Responsable</h2>
+    <p>
+        El responsable del tratamiento de sus datos es @Model.Nombre, @Model.Direccion.
+        @if (!string.IsNullOrWhiteSpace(Model.Correo)) { <span>Correo: <a href="mailto:@Model.Correo">@Model.Correo</a>.</span> }
+        @if (!string.IsNullOrWhiteSpace(Model.Telefono)) { <span>Teléfono: @Model.Telefono.</span> }
+    </p>
+
+    <h2 class="h5 mt-4">2. Datos que recopilamos</h2>
+    <ul>
+        <li><strong>Datos de contacto:</strong> número de teléfono y nombre de perfil de WhatsApp.</li>
+        <li><strong>Datos de la reserva:</strong> nombre y apellido, correo electrónico, país, fechas de llegada y salida, cantidad de personas y tipo de habitación.</li>
+        <li><strong>Mensajes:</strong> el contenido de los mensajes que usted nos envía por WhatsApp.</li>
+    </ul>
+    <p>No solicitamos ni guardamos datos de tarjetas de pago por WhatsApp.</p>
+
+    <h2 class="h5 mt-4">3. Para qué usamos sus datos</h2>
+    <ul>
+        <li>Responder sus consultas sobre disponibilidad, tarifas e información del hotel.</li>
+        <li>Crear, confirmar y gestionar su reserva.</li>
+        <li>Enviarle la confirmación de la reserva y comunicaciones relacionadas con su estadía.</li>
+    </ul>
+    <p>No usamos sus datos para publicidad de terceros ni los vendemos.</p>
+
+    <h2 class="h5 mt-4">4. Con quién compartimos sus datos</h2>
+    <p>Solo con los proveedores necesarios para prestar el servicio:</p>
+    <ul>
+        <li><strong>Meta Platforms (WhatsApp Business):</strong> transmite los mensajes entre usted y el hotel.</li>
+        <li><strong>Cloudbeds:</strong> sistema de gestión hotelera donde se registra su reserva.</li>
+        <li><strong>Proveedor de hospedaje web:</strong> donde funciona nuestra aplicación de atención.</li>
+    </ul>
+    <p>También podremos compartir datos cuando lo exija la ley o una autoridad competente.</p>
+
+    <h2 class="h5 mt-4">5. Cuánto tiempo los conservamos</h2>
+    <p>
+        Los datos de la reserva se conservan mientras sean necesarios para la estadía y para cumplir obligaciones legales,
+        contables y tributarias. Los mensajes de WhatsApp que procesa nuestra aplicación se guardan de forma temporal y no se
+        almacenan de manera permanente en ella.
+    </p>
+
+    <h2 class="h5 mt-4">6. Sus derechos</h2>
+    <p>
+        Usted puede solicitar el acceso, la rectificación o la eliminación de sus datos, así como oponerse a su tratamiento.
+        Vea cómo hacerlo en <a href="/eliminar-datos">Instrucciones para eliminar sus datos</a>.
+    </p>
+
+    <h2 class="h5 mt-4">7. Seguridad</h2>
+    <p>
+        Protegemos sus datos con conexiones cifradas (HTTPS), acceso restringido al personal autorizado y validación de los
+        mensajes recibidos de WhatsApp.
+    </p>
+
+    <h2 class="h5 mt-4">8. Cambios a esta política</h2>
+    <p>Podemos actualizar esta política. La fecha de la última actualización aparece al inicio de esta página.</p>
+</div>
